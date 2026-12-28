@@ -45,6 +45,7 @@ All of the original GLMatrix controls, plus modern additions:
 | Glyph density | 60–900 falling columns |
 | Glyph speed | fall rate + glyph mutation rate |
 | Matrix encoding | Matrix · Binary · Hexadecimal · Decimal · DNA · Unicode katakana |
+| Rain color | any color, Matrix green by default (macOS only for now) |
 | Fog | depth-based fade |
 | Waves | travelling brightness wave along the columns |
 | Panning | slow camera drift between framed views |
@@ -102,7 +103,7 @@ Offscreen preview (try settings without a display):
 BIN="build/Modern Matrix.app/Contents/MacOS/MatrixRainHarness"
 "$BIN" --snapshot out.png --encoding 5 --density 0.85 --panning --warmup 140
 # flags: --encoding 0..5  --density 0..1  --speed 0..1  --wireframe
-#        --no-bloom --no-fog --no-textured --no-waves --panning --warmup N
+#        --color RRGGBB  --no-bloom --no-fog --no-textured --no-waves --panning --warmup N
 ```
 
 ### Windows (Direct3D 11)

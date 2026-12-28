@@ -55,6 +55,7 @@ MMSettings mm_settings_default(void) {
     s.encoding = MM_ENCODING_MATRIX;
     s.fog = 1; s.waves = 1; s.panning = 0; s.textured = 1;
     s.wireframe = 0; s.showFPS = 0; s.bloom = 1; s.hdr = 1;
+    s.cr = 0.10f; s.cg = 1.0f; s.cb = 0.26f;   /* Matrix green */
     return s;
 }
 
@@ -252,12 +253,14 @@ int mm_sim_write_instances(MMSim *sim, MMGlyphInstance *out, int cap) {
 
             float bright, cr, cg, cb;
             if (d == 0) {
-                bright = 1.55f;                            /* bright white-green leader */
-                cr = 0.78f; cg = 1.0f; cb = 0.82f;
+                bright = 1.55f;                            /* bright, near-white leader */
+                cr = lerpf(sim->s.cr, 1.0f, 0.756f);
+                cg = lerpf(sim->s.cg, 1.0f, 0.756f);
+                cb = lerpf(sim->s.cb, 1.0f, 0.756f);
             } else {
                 float t = 1.0f - (float)d / (float)c->length;
                 bright = t * t * 1.15f;
-                cr = 0.10f; cg = 1.0f; cb = 0.26f;
+                cr = sim->s.cr; cg = sim->s.cg; cb = sim->s.cb;
             }
             if (wavesOn) {
                 float phase = c->wavePhase + (float)slot * waveK - sim->time * waveSpeed;

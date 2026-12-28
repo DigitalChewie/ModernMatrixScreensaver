@@ -46,6 +46,7 @@ typedef struct {
     double bloomIntensity; /* 0..1 (renderer-only; carried here for one shared model) */
     int    encoding;       /* MMEncoding                         */
     int    fog, waves, panning, textured, wireframe, showFPS, bloom, hdr; /* bools 0/1 */
+    float  cr, cg, cb;     /* rain tint; the leader is the same tint, mostly whitened */
 } MMSettings;
 
 MMSettings mm_settings_default(void);

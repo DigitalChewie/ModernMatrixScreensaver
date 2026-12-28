@@ -57,6 +57,8 @@ struct ConfigureView: View {
             }
             .pickerStyle(.menu)
 
+            ColorPicker("Rain color", selection: rainColor, supportsOpacity: false)
+
             Divider()
 
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
@@ -102,6 +104,20 @@ struct ConfigureView: View {
         }
         .padding(20)
         .frame(width: 380)
+    }
+
+    private var rainColor: Binding<Color> {
+        Binding {
+            guard let c = model.s.color else {
+                let d = mm_settings_default()
+                return Color(.displayP3, red: Double(d.cr), green: Double(d.cg), blue: Double(d.cb))
+            }
+            return Color(.displayP3, red: c.r, green: c.g, blue: c.b)
+        } set: { new in
+            guard let c = NSColor(new).usingColorSpace(.displayP3) else { return }
+            func unit(_ v: CGFloat) -> Double { min(1, max(0, Double(v))) }
+            model.s.color = RainColor(r: unit(c.redComponent), g: unit(c.greenComponent), b: unit(c.blueComponent))
+        }
     }
 
     @ViewBuilder private var status: some View {

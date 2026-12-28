@@ -75,6 +75,10 @@ if let i = args.firstIndex(of: "--snapshot") {
     if flag("--no-textured") { s.textured = false }
     if flag("--no-waves") { s.waves = false }
     if flag("--panning") { s.panning = true }
+    if let c = val("--color"), c.count == 6, let n = Int(c, radix: 16) {
+        s.color = RainColor(r: Double(n >> 16) / 255, g: Double(n >> 8 & 255) / 255, b: Double(n & 255) / 255)
+    }
+    s.hdr = false   // renderImage is SDR
     let warmup = Int(val("--warmup") ?? "") ?? 90
     guard let device = MTLCreateSystemDefaultDevice() else { fatalError("No Metal device") }
     guard let renderer = Renderer(device: device, bundle: .main, settings: s),

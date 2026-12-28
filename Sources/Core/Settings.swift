@@ -17,6 +17,11 @@ enum GlyphEncoding: Int, CaseIterable, Codable {
     }
 }
 
+/// A user-chosen rain colour: gamma-encoded Display P3 components, 0...1.
+struct RainColor: Equatable, Codable {
+    var r, g, b: Double
+}
+
 /// All user-tunable parameters. Sliders are stored normalized in 0...1 so the UI
 /// (and the original GLMatrix Low↔High sliders) map directly; the simulation
 /// converts to concrete counts/speeds via the computed helpers below.
@@ -38,6 +43,10 @@ struct Settings: Equatable, Codable {
     var bloomIntensity: Double = 0.53
     var hdr = true
 
+    /// nil = the engine's Matrix green. Optional so settings files saved before this
+    /// existed still decode.
+    var color: RainColor?
+
     // MARK: Derived values
 
     /// The strip-count / fall-speed / mutation-rate mappings, the simulation, the glyph
@@ -46,7 +55,7 @@ struct Settings: Equatable, Codable {
     /// the Swift settings (which back the SwiftUI form + JSON persistence) into the C
     /// `MMSettings` struct the engine consumes.
     var mm: MMSettings {
-        var m = MMSettings()
+        var m = mm_settings_default()
         m.density = density
         m.speed = speed
         m.bloomIntensity = bloomIntensity
@@ -59,6 +68,13 @@ struct Settings: Equatable, Codable {
         m.showFPS = showFPS ? 1 : 0
         m.bloom = bloom ? 1 : 0
         m.hdr = hdr ? 1 : 0
+        if let color {
+            // The HDR layer is linear, the SDR one gamma-encoded (see Renderer.configure).
+            func encode(_ v: Double) -> Float {
+                Float(!hdr ? v : v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4))
+            }
+            m.cr = encode(color.r); m.cg = encode(color.g); m.cb = encode(color.b)
+        }
         return m
     }
 

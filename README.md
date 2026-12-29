@@ -34,7 +34,7 @@ Signed with a Developer ID and **notarized by Apple**, so it opens with no secur
    "ModernMatrix" in Screen Saver settings)*.
 2. Click **Settings…** for the live preview and all the options below.
 
-Single self-contained file (~245 KB), no dependencies.
+Single self-contained file (~270 KB), no dependencies.
 
 ## Features
 

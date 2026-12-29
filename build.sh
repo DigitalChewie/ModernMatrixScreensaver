@@ -18,7 +18,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD="$ROOT/build"
-SDK="$(xcrun --show-sdk-path)"
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
 DEPLOY_TARGET="arm64-apple-macosx26.0"
 CONFIG="${CONFIG:-debug}"
 
@@ -158,21 +158,14 @@ case "${1:-all}" in
   snapshot) build_harness; shift; "$APP/Contents/MacOS/MatrixRainHarness" --snapshot "${1:-$BUILD/snapshot.png}" ;;
   install)
             CONFIG=release build_saver
-            CONFIG=release build_harness
             DEST="$HOME/Library/Screen Savers"
             mkdir -p "$DEST"
             rm -rf "$DEST/MatrixRain.saver" "$DEST/Modern Matrix.saver"
             cp -R "$SAVER" "$DEST/"
             log "Installed screensaver → $DEST/$(basename "$SAVER")"
-            rm -rf "/Applications/Matrix Rain.app" "/Applications/Modern Matrix.app" 2>/dev/null
-            if cp -R "$APP" "/Applications/" 2>/dev/null; then
-              log "Installed app → /Applications/$(basename "$APP")"
-            else
-              mkdir -p "$HOME/Applications"
-              rm -rf "$HOME/Applications/Matrix Rain.app" "$HOME/Applications/Modern Matrix.app"
-              cp -R "$APP" "$HOME/Applications/"
-              log "Installed app → $HOME/Applications/$(basename "$APP")"
-            fi
+            # The companion app is no longer installed; clear copies left by older installs.
+            rm -rf "/Applications/Matrix Rain.app" "/Applications/Modern Matrix.app" \
+                   "$HOME/Applications/Matrix Rain.app" "$HOME/Applications/Modern Matrix.app" 2>/dev/null || true
             ;;
   dist)
             # Release-build the .saver, Developer ID sign + hardened runtime, notarize,

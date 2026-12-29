@@ -38,6 +38,7 @@ struct PanController {
         (SIMD3(9, 2, 38),   SIMD3(-4, 0, -10)),
     ]
     var segment: Float = 9     // seconds per move+dwell
+    var period: Float { segment * Float(presets.count) }
 
     func apply(to cam: inout Camera, time: Float) {
         let n = presets.count
@@ -84,6 +85,7 @@ final class Renderer {
     private var bloomA: MTLTexture?
     private var bloomB: MTLTexture?
     private var postSize = CGSize.zero
+    private var configuredHDR: Bool?
 
     var camera = Camera()
     private var pan = PanController()
@@ -138,6 +140,9 @@ final class Renderer {
 
     /// Configures a live layer's pixel format / EDR according to the HDR setting.
     func configure(layer: CAMetalLayer) {
+        if configuredHDR == settings.hdr { return }
+        configuredHDR = settings.hdr
+        mm_sim_set_linear_output(sim, settings.hdr ? 1 : 0)
         if settings.hdr {
             layer.pixelFormat = .rgba16Float
             layer.wantsExtendedDynamicRangeContent = true
@@ -299,16 +304,22 @@ final class Renderer {
         }
     }
 
+    private func advance(_ dt: Float) {
+        time += dt
+        // Wrapped so the camera drift stays smooth on long runs.
+        panTime = (panTime + dt).truncatingRemainder(dividingBy: pan.period)
+        mm_sim_advance(sim, dt)
+    }
+
     // MARK: Live path
 
     func draw(in layer: CAMetalLayer, dt: Float) {
-        guard let drawable = layer.nextDrawable() else { return }
+        inflight.wait()     // before nextDrawable(), so no drawable is held while waiting
+        guard let drawable = layer.nextDrawable() else { inflight.signal(); return }
         ensurePostTextures(width: drawable.texture.width, height: drawable.texture.height)
-        inflight.wait()
         let slot = frameIndex
         frameIndex = (frameIndex + 1) % frameCount
-        time += dt; panTime += dt
-        mm_sim_advance(sim, dt)
+        advance(dt)
         if dt > 0 { let inst = 1.0 / Double(dt); fps = fps == 0 ? inst : fps * 0.9 + inst * 0.1 }
 
         guard let cb = queue.makeCommandBuffer() else { inflight.signal(); return }
@@ -324,7 +335,7 @@ final class Renderer {
     func renderImage(width: Int, height: Int, warmupFrames: Int = 90, dt: Float = 1.0 / 60) -> CGImage? {
         viewportSize = CGSize(width: width, height: height)
         ensurePostTextures(width: width, height: height)
-        for _ in 0..<warmupFrames { time += dt; panTime += dt; mm_sim_advance(sim, dt) }
+        for _ in 0..<warmupFrames { advance(dt) }
 
         let desc = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)

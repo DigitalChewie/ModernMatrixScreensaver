@@ -110,6 +110,8 @@ screen** and columns fall in from the top and cascade — do NOT pre-fill the fi
 - `d = headSlot - slot`  (0 = the head)
 - `worldY = topY - yOff - slot*spacing`,  position `(x, worldY, z)`
 - if `d == 0`: `brightness = 1.55`, color `(0.78, 1.0, 0.82)` (white-green leader)
+  (these two colors are the default tint; any other `tint` is used as the trail color, with
+  the leader 75.6% of the way from it to white)
 - else: `t = 1 - d/length`, `brightness = t*t*1.15`, color `(0.10, 1.0, 0.26)`
 - if waves on: `brightness *= 0.55 + 0.45*sin(wavePhase + slot*0.5 - time*2.4)`
 - glyph cell = `cells[slot]`
@@ -164,9 +166,9 @@ Encodings (the "Matrix encoding" popup):
 > The model + derived values are `MMSettings` / `mm_settings_default()` / `mm_strip_count`
 > etc. in the shared core. Your config dialog just reads/writes these fields + persistence.
 
-`density, speed` (0..1 sliders), `encoding` (enum above), and toggles:
+`density, speed` (0..1 sliders), `encoding` (enum above), `tint` (0xRRGGBB), and toggles:
 `fog, waves, panning, textured, wireframe, showFPS, bloom (+ bloomIntensity), hdr`.
-Defaults: density 0.42, speed 0.08 (slow), encoding Matrix, fog/waves/textured/
+Defaults: density 0.42, speed 0.08 (slow), encoding Matrix, tint 1AFF42, fog/waves/textured/
 bloom/hdr on, panning/wireframe/showFPS off, bloomIntensity 0.53.
 
 Config dialog (`/c`): a Win32 dialog (or WinForms/WPF if C#) with the same sliders,

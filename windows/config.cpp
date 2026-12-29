@@ -7,7 +7,9 @@
 #include "renderer.h"
 
 #include <commctrl.h>
+#include <commdlg.h>
 #include <shellapi.h>
+#include <cwchar>
 
 // Themed (v6) common controls so the dialog looks modern.
 #pragma comment(linker, "\"/manifestdependency:type='win32' "                 \
@@ -20,6 +22,7 @@ static bool        s_saved = false;
 static HINSTANCE   g_inst  = nullptr;
 static Renderer*   g_preview = nullptr; // live preview renderer
 static HWND        g_previewWnd = nullptr;
+static uint32_t    s_tint = MM_DEFAULT_TINT;   // colour shown in the swatch, 0xRRGGBB
 
 static const wchar_t* kEncodingNames[] = {
     L"Matrix", L"Binary", L"Hexadecimal", L"Decimal", L"DNA", L"Unicode katakana"
@@ -38,6 +41,42 @@ static double GetSlider(HWND dlg, int id)
 static void SetCheck(HWND dlg, int id, int on) { CheckDlgButton(dlg, id, on ? BST_CHECKED : BST_UNCHECKED); }
 static int  GetCheck(HWND dlg, int id)         { return IsDlgButtonChecked(dlg, id) == BST_CHECKED ? 1 : 0; }
 
+// --- rain colour swatch --------------------------------------------------------
+// COLORREF is 0x00BBGGRR, the tint is 0x00RRGGBB; the swap is its own inverse.
+static uint32_t SwapRB(uint32_t c) { return ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF); }
+
+static void SetTint(HWND dlg, uint32_t tint)
+{
+    s_tint = tint & 0xFFFFFFu;
+    wchar_t text[32];
+    swprintf(text, 32, L"Rain color  #%06X", (unsigned)s_tint);
+    SetDlgItemTextW(dlg, IDC_COLOR_LABEL, text);
+    InvalidateRect(GetDlgItem(dlg, IDC_COLOR), nullptr, TRUE);
+}
+
+static void DrawSwatch(const DRAWITEMSTRUCT* d)
+{
+    RECT r = d->rcItem;
+    HBRUSH fill = CreateSolidBrush((COLORREF)SwapRB(s_tint));
+    FillRect(d->hDC, &r, fill);
+    DeleteObject(fill);
+    FrameRect(d->hDC, &r, GetSysColorBrush(COLOR_WINDOWFRAME));
+    if (d->itemState & ODS_FOCUS) { InflateRect(&r, -3, -3); DrawFocusRect(d->hDC, &r); }
+}
+
+static bool PickTint(HWND dlg)
+{
+    static COLORREF custom[16];             // the picker's custom slots, kept while we run
+    CHOOSECOLORW cc{ sizeof(cc) };
+    cc.hwndOwner = dlg;
+    cc.rgbResult = (COLORREF)SwapRB(s_tint);
+    cc.lpCustColors = custom;
+    cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+    if (!ChooseColorW(&cc)) return false;
+    SetTint(dlg, SwapRB(cc.rgbResult));
+    return true;
+}
+
 static void ControlsFromSettings(HWND dlg, const MMSettings& s)
 {
     SetSlider(dlg, IDC_DENSITY, s.density);
@@ -45,6 +84,7 @@ static void ControlsFromSettings(HWND dlg, const MMSettings& s)
     SetSlider(dlg, IDC_GLOW, s.bloomIntensity);
     int enc = (s.encoding >= 0 && s.encoding < MM_ENCODING_COUNT) ? s.encoding : 0;
     SendDlgItemMessage(dlg, IDC_ENCODING, CB_SETCURSEL, enc, 0);
+    SetTint(dlg, s.tint);
     SetCheck(dlg, IDC_FOG, s.fog);          SetCheck(dlg, IDC_WAVES, s.waves);
     SetCheck(dlg, IDC_PANNING, s.panning);  SetCheck(dlg, IDC_TEXTURED, s.textured);
     SetCheck(dlg, IDC_WIREFRAME, s.wireframe); SetCheck(dlg, IDC_SHOWFPS, s.showFPS);
@@ -59,6 +99,7 @@ static void SettingsFromControls(HWND dlg, MMSettings& s)
     s.bloomIntensity = GetSlider(dlg, IDC_GLOW);
     LRESULT sel = SendDlgItemMessage(dlg, IDC_ENCODING, CB_GETCURSEL, 0, 0);
     if (sel != CB_ERR) s.encoding = (int)sel;
+    s.tint = s_tint;
     s.fog = GetCheck(dlg, IDC_FOG);            s.waves = GetCheck(dlg, IDC_WAVES);
     s.panning = GetCheck(dlg, IDC_PANNING);    s.textured = GetCheck(dlg, IDC_TEXTURED);
     s.wireframe = GetCheck(dlg, IDC_WIREFRAME); s.showFPS = GetCheck(dlg, IDC_SHOWFPS);
@@ -135,6 +176,10 @@ static INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == 1 && g_preview) g_preview->RenderFrame(1.0f / 60.0f);
         return TRUE;
 
+    case WM_DRAWITEM:
+        if (wp == IDC_COLOR) { DrawSwatch((const DRAWITEMSTRUCT*)lp); return TRUE; }
+        break;
+
     case WM_HSCROLL:                 // any trackbar moved
         ApplyPreview(dlg);
         return TRUE;
@@ -151,6 +196,13 @@ static INT_PTR CALLBACK DlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             return TRUE;
         case IDC_ENCODING:
             if (HIWORD(wp) == CBN_SELCHANGE) ApplyPreview(dlg);
+            return TRUE;
+        case IDC_COLOR:
+            if (PickTint(dlg)) ApplyPreview(dlg);
+            return TRUE;
+        case IDC_COLOR_RESET:
+            SetTint(dlg, MM_DEFAULT_TINT);
+            ApplyPreview(dlg);
             return TRUE;
         case IDC_RESET: {
             MMSettings d = mm_settings_default();

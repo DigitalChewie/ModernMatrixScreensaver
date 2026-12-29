@@ -21,3 +21,6 @@
 #define IDC_RESET         1013
 #define IDC_LINK          1014
 #define IDC_PREVIEW       1015
+#define IDC_COLOR         1016
+#define IDC_COLOR_RESET   1017
+#define IDC_COLOR_LABEL   1018

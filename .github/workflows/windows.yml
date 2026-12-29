@@ -1,0 +1,53 @@
+name: Windows build
+
+on:
+  push:
+    paths: ['core/**', 'windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Engine link test
+        shell: powershell
+        run: .\windows\build.ps1 -Test
+
+      - name: Build ModernMatrix.scr
+        shell: powershell
+        run: .\windows\build.ps1
+
+      - name: Render test images and capture the settings dialog
+        shell: powershell
+        continue-on-error: true
+        run: |
+          $out = "$PWD\checks"; New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item windows\ModernMatrix.scr "$out\mm.exe"
+          $key = 'HKCU:\Software\Chewie\ModernMatrix'
+          Start-Process "$out\mm.exe" -ArgumentList '/shot',"$out\default.png",'1200' -Wait
+          New-Item -Force $key | Out-Null
+          New-ItemProperty -Force $key -Name tint -PropertyType DWord -Value 0x2F8CFF | Out-Null
+          Start-Process "$out\mm.exe" -ArgumentList '/shot',"$out\blue.png",'1200' -Wait
+          $p = Start-Process "$out\mm.exe" -ArgumentList '/c' -PassThru
+          Start-Sleep 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          $bmp.Save("$out\dialog.png")
+          if (-not $p.HasExited) { $p.Kill() }
+          Copy-Item "$env:TEMP\ModernMatrix.log" $out -ErrorAction SilentlyContinue
+          Remove-Item "$out\mm.exe" -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModernMatrix-windows
+          path: |
+            windows/ModernMatrix.scr
+            checks/

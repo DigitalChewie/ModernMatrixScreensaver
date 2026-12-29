@@ -26,6 +26,10 @@ struct Settings: Equatable, Codable {
 
     var encoding: GlyphEncoding = .matrix
 
+    /// Rain colour as 0xRRGGBB. The engine derives the trail and leader shades from it.
+    var tint: UInt32 = Settings.defaultTint
+    static let defaultTint: UInt32 = MM_DEFAULT_TINT
+
     var fog = true
     var waves = true
     var panning = false
@@ -51,6 +55,7 @@ struct Settings: Equatable, Codable {
         m.speed = speed
         m.bloomIntensity = bloomIntensity
         m.encoding = Int32(encoding.rawValue)
+        m.tint = tint
         m.fog = fog ? 1 : 0
         m.waves = waves ? 1 : 0
         m.panning = panning ? 1 : 0
@@ -65,6 +70,31 @@ struct Settings: Equatable, Codable {
     /// Always render at the display's native refresh rate (0). The user-facing frame-rate
     /// cap was removed; this remains as the value the display-link drivers request.
     var fpsCap: Int { 0 }
+}
+
+extension Settings {
+    /// Any key missing from the file keeps its default, so settings saved by an older
+    /// version still load after a new option is added.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws {
+            if let v = try c.decodeIfPresent(T.self, forKey: key) { value = v }
+        }
+        try read(.density, &density)
+        try read(.speed, &speed)
+        try read(.encoding, &encoding)
+        try read(.tint, &tint)
+        try read(.fog, &fog)
+        try read(.waves, &waves)
+        try read(.panning, &panning)
+        try read(.textured, &textured)
+        try read(.wireframe, &wireframe)
+        try read(.showFPS, &showFPS)
+        try read(.bloom, &bloom)
+        try read(.bloomIntensity, &bloomIntensity)
+        try read(.hdr, &hdr)
+    }
 }
 
 /// Settings persisted as a JSON file, SHARED between the app and the screensaver.

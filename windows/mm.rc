@@ -32,6 +32,10 @@ BEGIN
     LTEXT           "Matrix encoding", IDC_STATIC, 10, 196, 120, 9
     COMBOBOX        IDC_ENCODING, 10, 207, 150, 90, CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL
 
+    LTEXT           "Rain color", IDC_COLOR_LABEL, 172, 196, 118, 9
+    CONTROL         "Rain color", IDC_COLOR, "Button", BS_OWNERDRAW | WS_TABSTOP, 172, 207, 28, 14
+    PUSHBUTTON      "Reset to default color", IDC_COLOR_RESET, 204, 207, 86, 14
+
     AUTOCHECKBOX    "Fog",             IDC_FOG,       10, 228, 130, 10
     AUTOCHECKBOX    "Waves",           IDC_WAVES,    155, 228, 130, 10
     AUTOCHECKBOX    "Panning",         IDC_PANNING,   10, 242, 130, 10
@@ -55,8 +59,8 @@ BEGIN
 END
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,0,0
- PRODUCTVERSION 1,0,0,0
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -66,11 +70,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "Chewie"
             VALUE "FileDescription",  "Modern Matrix"
-            VALUE "FileVersion",      "1.0.0.0"
+            VALUE "FileVersion",      "1.1.0.0"
             VALUE "InternalName",     "ModernMatrix"
             VALUE "OriginalFilename", "ModernMatrix.scr"
             VALUE "ProductName",      "Modern Matrix"
-            VALUE "ProductVersion",   "1.0.0.0"
+            VALUE "ProductVersion",   "1.1.0.0"
         END
     END
     BLOCK "VarFileInfo"

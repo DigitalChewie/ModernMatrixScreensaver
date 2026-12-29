@@ -45,6 +45,7 @@ All of the original GLMatrix controls, plus modern additions:
 | Glyph density | 60–900 falling columns |
 | Glyph speed | fall rate + glyph mutation rate |
 | Matrix encoding | Matrix · Binary · Hexadecimal · Decimal · DNA · Unicode katakana |
+| **Rain color** | any color you like, with one click back to the original green |
 | Fog | depth-based fade |
 | Waves | travelling brightness wave along the columns |
 | Panning | slow camera drift between framed views |
@@ -67,8 +68,8 @@ A platform quirk, not a bug — and confirmed by Apple's own engineers:
 - **The little catalogue thumbnail in System Settings is a generic placeholder, not the rain.**
   macOS 26 removed custom thumbnails for third-party `.saver` plug-ins
   ([Apple DTS · forums thread 806641](https://developer.apple.com/forums/thread/806641)). The
-  **live preview**, the **companion app**, and the **actual running screensaver** all show the
-  real rain — only that one tiny grid icon is the placeholder.
+  **live preview** and the **actual running screensaver** both show the real rain — only that
+  one tiny grid icon is the placeholder.
 
 ## Requirements
 
@@ -90,7 +91,7 @@ tweak to the rain's behaviour in `mmcore.c` updates both platforms at once.
 
 ```sh
 ./build.sh            # build harness + saver (debug)
-./build.sh install    # release-build + install BOTH the saver and the app
+./build.sh install    # release-build + install the saver
 ./build.sh dist       # Developer ID sign + notarize + staple + zip for distribution
 ./build.sh snapshot   # render one frame to build/snapshot.png
 ./build.sh clean
@@ -101,7 +102,7 @@ Offscreen preview (try settings without a display):
 ```sh
 BIN="build/Modern Matrix.app/Contents/MacOS/MatrixRainHarness"
 "$BIN" --snapshot out.png --encoding 5 --density 0.85 --panning --warmup 140
-# flags: --encoding 0..5  --density 0..1  --speed 0..1  --wireframe
+# flags: --encoding 0..5  --density 0..1  --speed 0..1  --color RRGGBB  --wireframe
 #        --no-bloom --no-fog --no-textured --no-waves --panning --warmup N
 ```
 
@@ -116,7 +117,7 @@ compiles `core/mmcore.c` + the D3D11 renderer + DirectWrite atlas into a single 
 core/              shared C engine (mmcore) — sim, settings + derived, encodings, constants
 Sources/Core/      macOS Swift/Metal layer over the engine
 Sources/Saver/     macOS ScreenSaverView subclass + configure-sheet
-Sources/Harness/   macOS companion app — live preview + settings, --snapshot mode
+Sources/Harness/   macOS dev tool — live preview + settings, --snapshot mode (not shipped)
 Resources/Shaders.metal
 windows/           Windows .scr — D3D11 renderer, DirectWrite atlas, config dialog (links mmcore)
 build.sh           compiles mmcore (clang) + Swift (swiftc) + Metal, assembles & signs the bundles

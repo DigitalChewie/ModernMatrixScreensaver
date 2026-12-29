@@ -40,12 +40,16 @@ int mm_encoding_codepoints(int enc, uint32_t *out, int cap);
 
 /* ------------------------------------------------------------------ Settings -- */
 
+/* The rain colour as 0xRRGGBB. This is the original green. */
+#define MM_DEFAULT_TINT 0x1AFF42u
+
 typedef struct {
     double density;        /* 0..1 -> strip count               */
     double speed;          /* 0..1 -> fall speed + mutation rate */
     double bloomIntensity; /* 0..1 (renderer-only; carried here for one shared model) */
     int    encoding;       /* MMEncoding                         */
     int    fog, waves, panning, textured, wireframe, showFPS, bloom, hdr; /* bools 0/1 */
+    uint32_t tint;         /* rain colour, 0xRRGGBB (sRGB)       */
 } MMSettings;
 
 MMSettings mm_settings_default(void);
@@ -85,9 +89,14 @@ typedef struct MMSim MMSim;
 MMSim *mm_sim_create(const MMSettings *s, int glyphCount, uint64_t seed);
 void   mm_sim_destroy(MMSim *sim);
 
-/* Re-apply settings: rebuilds columns if the strip count changed, otherwise re-rolls
- * the glyphs if the glyph count (encoding) changed. */
+/* Re-apply settings: adds or drops columns if the strip count changed (the rest keep
+ * falling), and re-rolls the glyphs if the glyph count (encoding) changed. */
 void   mm_sim_update(MMSim *sim, const MMSettings *s, int glyphCount);
+
+/* Tell the sim whether the renderer's output is linear light (the HDR paths) rather than
+ * display-encoded (SDR), so a chosen colour looks the same in both. Off by default. The
+ * default green keeps its original values either way. */
+void   mm_sim_set_linear_output(MMSim *sim, int linear);
 
 /* Advance the model by `dt` seconds. */
 void   mm_sim_advance(MMSim *sim, float dt);

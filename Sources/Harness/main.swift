@@ -69,6 +69,7 @@ if let i = args.firstIndex(of: "--snapshot") {
     if let e = val("--encoding"), let n = Int(e), let enc = GlyphEncoding(rawValue: n) { s.encoding = enc }
     if let d = val("--density"), let v = Double(d) { s.density = v }
     if let sp = val("--speed"), let v = Double(sp) { s.speed = v }
+    if let c = val("--color"), let v = UInt32(c, radix: 16) { s.tint = v & 0xFFFFFF }
     if flag("--wireframe") { s.wireframe = true }
     if flag("--no-bloom") { s.bloom = false }
     if flag("--no-fog") { s.fog = false }

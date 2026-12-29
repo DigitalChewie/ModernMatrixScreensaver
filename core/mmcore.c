@@ -55,6 +55,7 @@ MMSettings mm_settings_default(void) {
     s.encoding = MM_ENCODING_MATRIX;
     s.fog = 1; s.waves = 1; s.panning = 0; s.textured = 1;
     s.wireframe = 0; s.showFPS = 0; s.bloom = 1; s.hdr = 1;
+    s.tint = MM_DEFAULT_TINT;
     return s;
 }
 
@@ -112,7 +113,10 @@ struct MMSim {
     MMSettings s;
     int        glyphCount;
     int        slotCount;
-    float      time;
+    float      waveClock; /* wave phase, wrapped to 0..2π so it keeps its precision on long runs */
+    int        linear;    /* renderer output is linear light */
+    float      body[3];   /* trail colour  */
+    float      lead[3];   /* leader colour */
     uint64_t   rng;
     int        count;     /* active columns                 */
     int        cap;       /* allocated capacity (cols/cells) */
@@ -120,6 +124,30 @@ struct MMSim {
     int       *cells;     /* flat: count * slotCount         */
     MMWorld    world;
 };
+
+#define MM_TWO_PI 6.2831853f
+
+static float srgb_to_linear(float c) {
+    return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+}
+
+/* Work out the trail and leader colours from the tint. */
+static void resolve_tint(MMSim *sim) {
+    static const float green[3]     = { 0.10f, 1.0f, 0.26f };
+    static const float greenLead[3] = { 0.78f, 1.0f, 0.82f };
+    const uint32_t tint = sim->s.tint & 0xFFFFFFu;
+    for (int i = 0; i < 3; ++i) {
+        if (tint == MM_DEFAULT_TINT) {
+            sim->body[i] = green[i];
+            sim->lead[i] = greenLead[i];
+        } else {
+            float c = (float)((tint >> (16 - 8 * i)) & 0xFFu) / 255.0f;
+            if (sim->linear) c = srgb_to_linear(c);
+            sim->body[i] = c;
+            sim->lead[i] = lerpf(c, 1.0f, 0.756f);   /* same step toward white as the green */
+        }
+    }
+}
 
 static void spawn_column(MMSim *sim, int i, int initial) {
     MMColumn *c = &sim->cols[i];
@@ -146,33 +174,42 @@ static void spawn_column(MMSim *sim, int i, int initial) {
     }
 }
 
-static void rebuild_columns(MMSim *sim, int count) {
+/* Grow or shrink to `count` columns. Existing columns keep falling; new ones cascade in. */
+static void resize_columns(MMSim *sim, int count) {
     if (count < 0) count = 0;
     if (count > sim->cap) {
-        free(sim->cols);
-        free(sim->cells);
-        sim->cap   = count;
-        sim->cols  = (MMColumn *)malloc(sizeof(MMColumn) * (size_t)count);
-        sim->cells = (int *)malloc(sizeof(int) * (size_t)count * (size_t)sim->slotCount);
+        MMColumn *cols = (MMColumn *)realloc(sim->cols, sizeof(MMColumn) * (size_t)count);
+        if (!cols) return;
+        sim->cols = cols;
+        int *cells = (int *)realloc(sim->cells, sizeof(int) * (size_t)count * (size_t)sim->slotCount);
+        if (!cells) return;
+        sim->cells = cells;
+        sim->cap = count;
     }
+    for (int i = sim->count; i < count; ++i) spawn_column(sim, i, 1);
     sim->count = count;
-    for (int i = 0; i < count; ++i) spawn_column(sim, i, 1);
 }
 
 MMSim *mm_sim_create(const MMSettings *s, int glyphCount, uint64_t seed) {
     MMSim *sim = (MMSim *)calloc(1, sizeof(MMSim));
+    if (!sim) return NULL;
     sim->s = *s;
     sim->glyphCount = glyphCount < 1 ? 1 : glyphCount;
     sim->world = mm_world();
     sim->slotCount = sim->world.slotCount;
-    sim->time = 0.0f;
     sim->rng = seed == 0 ? 0x9E3779B97F4A7C15ULL : seed;
     sim->count = 0;
     sim->cap = 0;
     sim->cols = NULL;
     sim->cells = NULL;
-    rebuild_columns(sim, mm_strip_count(s));
+    resolve_tint(sim);
+    resize_columns(sim, mm_strip_count(s));
     return sim;
+}
+
+void mm_sim_set_linear_output(MMSim *sim, int linear) {
+    sim->linear = linear;
+    resolve_tint(sim);
 }
 
 void mm_sim_destroy(MMSim *sim) {
@@ -183,25 +220,24 @@ void mm_sim_destroy(MMSim *sim) {
 }
 
 void mm_sim_update(MMSim *sim, const MMSettings *s, int glyphCount) {
-    int newCount = mm_strip_count(s);
-    int oldCount = mm_strip_count(&sim->s);
     int gc = glyphCount < 1 ? 1 : glyphCount;
     int glyphsChanged = (gc != sim->glyphCount);
 
     sim->s = *s;
     sim->glyphCount = gc;
 
-    if (newCount != oldCount) {
-        rebuild_columns(sim, newCount);
-    } else if (glyphsChanged) {
+    resolve_tint(sim);
+
+    if (glyphsChanged) {
         for (int i = 0; i < sim->count; ++i)
             for (int j = 0; j < sim->slotCount; ++j)
                 sim->cells[i * sim->slotCount + j] = irange(&sim->rng, 0, sim->glyphCount - 1);
     }
+    resize_columns(sim, mm_strip_count(s));
 }
 
 void mm_sim_advance(MMSim *sim, float dt) {
-    sim->time += dt;
+    sim->waveClock = fmodf(sim->waveClock + dt * 2.4f, MM_TWO_PI);
     const float fall = mm_fall_speed(&sim->s);
     const float mutateProb = mm_mutation_rate(&sim->s) * dt;
     const MMWorld *w = &sim->world;
@@ -234,7 +270,6 @@ int mm_sim_write_instances(MMSim *sim, MMGlyphInstance *out, int cap) {
     int n = 0;
     const int   wavesOn   = sim->s.waves;
     const float waveK     = 0.5f;
-    const float waveSpeed = 2.4f;
     const MMWorld *w = &sim->world;
 
     for (int i = 0; i < sim->count; ++i) {
@@ -252,15 +287,15 @@ int mm_sim_write_instances(MMSim *sim, MMGlyphInstance *out, int cap) {
 
             float bright, cr, cg, cb;
             if (d == 0) {
-                bright = 1.55f;                            /* bright white-green leader */
-                cr = 0.78f; cg = 1.0f; cb = 0.82f;
+                bright = 1.55f;                            /* bright, near-white leader */
+                cr = sim->lead[0]; cg = sim->lead[1]; cb = sim->lead[2];
             } else {
                 float t = 1.0f - (float)d / (float)c->length;
                 bright = t * t * 1.15f;
-                cr = 0.10f; cg = 1.0f; cb = 0.26f;
+                cr = sim->body[0]; cg = sim->body[1]; cb = sim->body[2];
             }
             if (wavesOn) {
-                float phase = c->wavePhase + (float)slot * waveK - sim->time * waveSpeed;
+                float phase = c->wavePhase + (float)slot * waveK - sim->waveClock;
                 bright *= 0.55f + 0.45f * sinf(phase);
             }
             if (bright <= 0.01f) continue;

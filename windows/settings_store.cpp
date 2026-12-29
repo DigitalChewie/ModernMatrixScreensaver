@@ -43,6 +43,7 @@ MMSettings LoadSettings()
     s.speed          = GetDouble(k, L"speed", s.speed);
     s.bloomIntensity = GetDouble(k, L"bloomIntensity", s.bloomIntensity);
     s.encoding       = (int)GetDword(k, L"encoding", (DWORD)s.encoding);
+    s.tint           = GetDword(k, L"tint", s.tint) & 0xFFFFFFu;
     s.fog       = (int)GetDword(k, L"fog", s.fog);
     s.waves     = (int)GetDword(k, L"waves", s.waves);
     s.panning   = (int)GetDword(k, L"panning", s.panning);
@@ -72,6 +73,7 @@ void SaveSettings(const MMSettings& s)
     SetDouble(k, L"speed", s.speed);
     SetDouble(k, L"bloomIntensity", s.bloomIntensity);
     SetDword(k, L"encoding", (DWORD)s.encoding);
+    SetDword(k, L"tint", s.tint);
     SetDword(k, L"fog", (DWORD)s.fog);
     SetDword(k, L"waves", (DWORD)s.waves);
     SetDword(k, L"panning", (DWORD)s.panning);

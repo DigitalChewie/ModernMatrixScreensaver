@@ -35,6 +35,9 @@ mm_sim_advance(sim, dt);
 int n = mm_sim_write_instances(sim, instanceBuffer, capacity);  // -> MMGlyphInstance[n]
 /* ...upload instanceBuffer, draw n instanced quads... */
 
+/* if your output is linear light (HDR), so a chosen tint looks the same as in SDR */
+mm_sim_set_linear_output(sim, 1);
+
 /* on a settings change */
 mm_sim_update(sim, &newSettings, newGlyphCount);
 

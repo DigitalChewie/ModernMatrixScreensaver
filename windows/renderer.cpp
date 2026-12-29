@@ -87,6 +87,7 @@ bool Renderer::InitCore()
     MMSettings ms = settings_;
     sim_ = mm_sim_create(&ms, atlas_.GlyphCount(), 0);
     if (!sim_) { MMLog("mm_sim_create failed"); return false; }
+    mm_sim_set_linear_output(sim_, swapFormat_ == DXGI_FORMAT_R16G16B16A16_FLOAT ? 1 : 0);
 
     ready_ = true;
     MMLog("Renderer ready: %ux%u  glyphs=%d (%dx%d)  textured=%d  headless=%d",
@@ -465,7 +466,7 @@ bool Renderer::RenderFrame(float dt)
 {
     if (!ready_) return false;
     time_ += dt;
-    panTime_ += dt;
+    panTime_ = fmodf(panTime_ + dt, 54.0f);   // 6 presets x 9 s; wrapped to keep precision
     mm_sim_advance(sim_, dt);
     if (dt > 0) { double inst = 1.0 / dt; fps_ = (fps_ == 0) ? inst : fps_ * 0.9 + inst * 0.1; }
 

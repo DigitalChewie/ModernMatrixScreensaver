@@ -29,6 +29,64 @@ final class SettingsModel: ObservableObject {
     func reset() { s = Settings() }
 }
 
+/// Colour well, hex field and a one-click way back to the original green.
+private struct TintControl: View {
+    @Binding var tint: UInt32
+    @State private var hex = ""
+
+    private var color: Binding<Color> {
+        Binding(
+            get: {
+                Color(.sRGB,
+                      red: Double((tint >> 16) & 0xFF) / 255,
+                      green: Double((tint >> 8) & 0xFF) / 255,
+                      blue: Double(tint & 0xFF) / 255)
+            },
+            set: { new in
+                guard let c = NSColor(new).usingColorSpace(.sRGB) else { return }
+                func byte(_ v: CGFloat) -> UInt32 { UInt32((min(1, max(0, v)) * 255).rounded()) }
+                tint = byte(c.redComponent) << 16 | byte(c.greenComponent) << 8 | byte(c.blueComponent)
+            })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Rain color").font(.subheadline)
+            HStack(spacing: 8) {
+                ColorPicker("Rain color", selection: color, supportsOpacity: false)
+                    .labelsHidden()
+                TextField("Hex", text: $hex)
+                    .font(.body.monospaced())
+                    .frame(width: 84)
+                    .onSubmit { hex = Self.format(tint) }
+                Spacer()
+                Button("Reset to default color") { tint = Settings.defaultTint }
+                    .disabled(tint == Settings.defaultTint)
+            }
+        }
+        .onAppear { hex = Self.format(tint) }
+        .onChange(of: hex) { _, text in
+            if let value = Self.parse(text) { tint = value }
+        }
+        .onChange(of: tint) { _, value in
+            if Self.parse(hex) != value { hex = Self.format(value) }
+        }
+        .onDisappear {
+            if NSColorPanel.sharedColorPanelExists { NSColorPanel.shared.close() }
+        }
+    }
+
+    private static func format(_ tint: UInt32) -> String { String(format: "#%06X", tint) }
+
+    /// Accepts exactly six hex digits, with or without a leading "#".
+    private static func parse(_ text: String) -> UInt32? {
+        var t = text.trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("#") { t.removeFirst() }
+        guard t.count == 6, t.allSatisfy(\.isHexDigit) else { return nil }
+        return UInt32(t, radix: 16)
+    }
+}
+
 struct ConfigureView: View {
     @ObservedObject var model: SettingsModel
     var onDone: (() -> Void)? = nil
@@ -56,6 +114,8 @@ struct ConfigureView: View {
                 ForEach(GlyphEncoding.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.menu)
+
+            TintControl(tint: $model.s.tint)
 
             Divider()
 

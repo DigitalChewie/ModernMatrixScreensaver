@@ -41,6 +41,7 @@ Every visual toggle — wireframe outlines, untextured quads, fog, bloom, bright
 | --- | --- |
 | 3D falling rain, white-green leaders, fading trails, glyph mutation | ✅ |
 | Density / speed, 6 encodings | ✅ |
+| Rain color, with reset to the default green | ✅ |
 | Fog, waves, camera panning | ✅ |
 | Bloom (HDR bright-pass + separable Gaussian) + intensity | ✅ |
 | Textured / wireframe modes | ✅ |
@@ -100,10 +101,10 @@ out of it.
 ## Settings
 
 Persisted in the registry at `HKCU\Software\Chewie\ModernMatrix`. The dialog mirrors the
-macOS settings: **density** and **speed** sliders, the **encoding** dropdown, and toggles for
+macOS settings: **density** and **speed** sliders, the **encoding** dropdown, the **rain color**, and toggles for
 **fog, waves, panning, textured, wireframe, show frame rate, bloom (+ intensity), HDR** —
 with a live preview that updates as you change them. Defaults: density 0.42, speed 0.08
-(slow drip), Matrix encoding, fog/waves/textured/bloom/hdr on, panning/wireframe/FPS off,
+(slow drip), Matrix encoding, color #1AFF42, fog/waves/textured/bloom/hdr on, panning/wireframe/FPS off,
 bloom intensity 0.53.
 
 ## Architecture (`windows/`)
